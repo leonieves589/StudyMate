@@ -1,4 +1,5 @@
 const SUPABASE_URL = "https://szqcmamafdfjhivmsnaj.supabase.co";
+
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_MCx6lVGG7IABbCzY15n_tw_BLZg1aZW";
 
 const supabaseClient = window.supabase.createClient(
@@ -6,21 +7,123 @@ const supabaseClient = window.supabase.createClient(
     SUPABASE_PUBLISHABLE_KEY
 );
 
+// ---------- SUPABASE CLOUD HELPERS ----------
+async function requireAuthUser() {
+    const { data, error } = await supabaseClient.auth.getUser();
+    if (error) throw error;
+    if (!data.user) throw new Error("Your session has expired. Please log in again.");
+    return data.user;
+}
+
+function showCloudError(action, error) {
+    console.error(action + " error:", error);
+    alert(action + " failed: " + (error?.message || "Please try again."));
+}
+
+async function uploadNoteImage(dataUrl, userId) {
+    if (!dataUrl || !dataUrl.startsWith("data:")) return null;
+
+    const response = await fetch(dataUrl);
+    const blob = await response.blob();
+    const extension = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    const path = userId + "/" + crypto.randomUUID() + "." + extension;
+
+    const { error } = await supabaseClient.storage
+        .from("note-images")
+        .upload(path, blob, {
+            contentType: blob.type || "image/jpeg",
+            upsert: false
+        });
+
+    if (error) throw error;
+    return path;
+}
+
+async function getNoteImageUrl(path) {
+    if (!path) return "";
+
+    const { data, error } = await supabaseClient.storage
+        .from("note-images")
+        .createSignedUrl(path, 3600);
+
+    if (error) {
+        console.error("Could not load note image:", error.message);
+        return "";
+    }
+
+    return data.signedUrl;
+}
+
+async function loadCloudData() {
+    const user = await requireAuthUser();
+
+    const [taskResult, examResult, noteResult, flashcardResult] = await Promise.all([
+        supabaseClient.from("tasks").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabaseClient.from("exams").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabaseClient.from("notes").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }),
+        supabaseClient.from("flashcards").select("*").eq("user_id", user.id).order("created_at", { ascending: false })
+    ]);
+
+    for (const result of [taskResult, examResult, noteResult, flashcardResult]) {
+        if (result.error) throw result.error;
+    }
+
+    tasks = (taskResult.data || []).map(row => ({
+        id: row.id,
+        name: row.title,
+        subject: row.subject || "",
+        deadline: row.due_date || "",
+        completed: !!row.is_done
+    }));
+
+    exams = (examResult.data || []).map(row => ({
+        id: row.id,
+        name: row.name,
+        subject: row.subject || "",
+        type: row.exam_type || "Exam",
+        date: row.exam_date || "",
+        time: (row.exam_time || "00:00").slice(0, 5)
+    }));
+
+    notes = await Promise.all((noteResult.data || []).map(async row => ({
+        id: row.id,
+        title: row.title,
+        subject: row.subject || "",
+        body: row.content || "",
+        imagePath: row.image_path || "",
+        image: await getNoteImageUrl(row.image_path),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at
+    })));
+
+    flashcards = (flashcardResult.data || []).map(row => ({
+        id: row.id,
+        subject: row.subject || "",
+        front: row.question,
+        back: row.answer
+    }));
+
+    currentFlashcardIndex = 0;
+    flashcardShowingAnswer = false;
+}
+
 async function registerUser(name, email, password) {
     return await supabaseClient.auth.signUp({
-        email,
-        password,
+        email: email,
+        password: password,
         options: {
             emailRedirectTo: window.location.origin,
-            data: { display_name: name }
+            data: {
+                display_name: name
+            }
         }
     });
 }
 
 async function loginUser(email, password) {
     return await supabaseClient.auth.signInWithPassword({
-        email,
-        password
+        email: email,
+        password: password
     });
 }
 
@@ -49,14 +152,14 @@ function syncLocalProfileFromAuth(authUser) {
     if (!localUser) {
         localUser = {
             name: authUser.user_metadata?.display_name || email.split("@")[0],
-            email,
+            email: email,
             bio: "",
             picture: ""
         };
+
         users.push(localUser);
     } else {
-        localUser.name = localUser.name ||
-            authUser.user_metadata?.display_name || email.split("@")[0];
+        localUser.name = localUser.name || authUser.user_metadata?.display_name || email.split("@")[0];
 
         if (typeof localUser.bio !== "string") localUser.bio = "";
         if (typeof localUser.picture !== "string") localUser.picture = "";
@@ -76,12 +179,14 @@ async function saveNote(title, subject, content) {
         return;
     }
 
-    const { error } = await supabaseClient.from("notes").insert({
-        user_id: user.id,
-        title,
-        subject,
-        content
-    });
+    const { error } = await supabaseClient
+        .from("notes")
+        .insert({
+            user_id: user.id,
+            title: title,
+            subject: subject,
+            content: content
+        });
 
     if (error) {
         alert(error.message);
@@ -96,12 +201,14 @@ async function saveFlashcard(subject, question, answer) {
 
     if (!user) return;
 
-    const { error } = await supabaseClient.from("flashcards").insert({
-        user_id: user.id,
-        subject,
-        question,
-        answer
-    });
+    const { error } = await supabaseClient
+        .from("flashcards")
+        .insert({
+            user_id: user.id,
+            subject: subject,
+            question: question,
+            answer: answer
+        });
 
     if (error) {
         alert(error.message);
@@ -116,11 +223,13 @@ async function saveTask(title, dueDate) {
 
     if (!user) return;
 
-    const { error } = await supabaseClient.from("tasks").insert({
-        user_id: user.id,
-        title,
-        due_date: dueDate
-    });
+    const { error } = await supabaseClient
+        .from("tasks")
+        .insert({
+            user_id: user.id,
+            title: title,
+            due_date: dueDate
+        });
 
     if (error) {
         alert(error.message);
@@ -136,14 +245,19 @@ let tasks = [];
 let exams = [];
 let notes = [];
 let flashcards = [];
+
 let editingNoteId = null;
 let selectedNoteImage = "";
+
 let currentFlashcardIndex = 0;
 let flashcardShowingAnswer = false;
+
 let calendarDate = new Date();
 
 let timerInterval = null;
 let timeLeft = 25 * 60;
+
+// ---------- GENERAL HELPERS ----------
 
 function getCurrentUserEmail() {
     return localStorage.getItem("currentUser");
@@ -162,8 +276,11 @@ function formatDate(date) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
+
     return `${year}-${month}-${day}`;
 }
+
+// ---------- PAGE NAVIGATION ----------
 
 function showLogin() {
     document.getElementById("loginPage").classList.remove("hidden");
@@ -176,13 +293,13 @@ function showRegister() {
     document.getElementById("registerPage").classList.remove("hidden");
     document.getElementById("dashboardPage").classList.add("hidden");
 }
-
 function hideAllContentSections() {
-    ["dashboardContent", "profileContent", "notesContent", "flashcardsContent"]
-        .forEach(id => document.getElementById(id).classList.add("hidden"));
-
-    ["dashboardNav", "profileNav", "notesNav", "flashcardsNav"]
-        .forEach(id => document.getElementById(id).classList.remove("active"));
+    ["dashboardContent", "profileContent", "notesContent", "flashcardsContent"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+    });
+    ["dashboardNav", "profileNav", "notesNav", "flashcardsNav"].forEach(id => {
+        document.getElementById(id).classList.remove("active");
+    });
 }
 
 function showDashboard() {
@@ -216,32 +333,31 @@ function showFlashcards() {
     displayFlashcards();
 }
 
-function openDashboard() {
+async function openDashboard() {
     const email = getCurrentUserEmail();
     const user = getCurrentUser();
-
     if (!email || !user) {
         localStorage.removeItem("currentUser");
         showLogin();
         return;
     }
-
     document.getElementById("loginPage").classList.add("hidden");
     document.getElementById("registerPage").classList.add("hidden");
     document.getElementById("dashboardPage").classList.remove("hidden");
-
-    document.getElementById("welcomeMessage").textContent =
-        "Welcome, " + user.name + "!";
-
-    loadTasks();
-    loadExams();
-    loadNotes();
-    loadFlashcards();
-
-    showDashboard();
-    updateTimerDisplay();
-    updateTopProfile();
+    document.getElementById("welcomeMessage").textContent = "Welcome, " + user.name + "!";
+    try {
+        await loadCloudData();
+        showDashboard();
+        updateTimerDisplay();
+        updateTopProfile();
+    } catch (error) {
+        showCloudError("Loading your cloud data", error);
+        showDashboard();
+        updateTimerDisplay();
+        updateTopProfile();
+    }
 }
+
 async function logout() {
     const { error } = await logoutUser();
 
@@ -298,8 +414,8 @@ document.getElementById("registerForm").addEventListener("submit", async functio
             return;
         }
 
-        if (data.user && Array.isArray(data.user.identities) &&
-            data.user.identities.length === 0) {
+        // An empty identities array can mean this email is already registered.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
             alert("An account with this email may already exist. Try logging in instead.");
             return;
         }
@@ -309,7 +425,7 @@ document.getElementById("registerForm").addEventListener("submit", async functio
         if (data.session && data.user) {
             syncLocalProfileFromAuth(data.user);
             alert("Your account has been created successfully!");
-            openDashboard();
+            await openDashboard();
         } else {
             alert("Registration request submitted! Please check your email and click the confirmation link. After confirming, return to this website and log in.");
             showLogin();
@@ -418,7 +534,6 @@ function updateTopProfile() {
 
     displayProfilePicture(user.picture || "");
 }
-
 document.getElementById("profileImage").addEventListener("change", function() {
     const file = this.files[0];
 
@@ -438,6 +553,7 @@ document.getElementById("profileImage").addEventListener("change", function() {
         if (!user) return;
 
         user.picture = event.target.result;
+
         displayProfilePicture(user.picture);
     };
 
@@ -476,49 +592,39 @@ document.getElementById("profileForm").addEventListener("submit", function(event
 
     alert("Profile saved successfully.");
 });
+
 // ---------- TASK MANAGER ----------
 
-function getTaskStorageKey() {
-    return "studyTasks_" + getCurrentUserEmail();
+async function loadTasks() {
+    const user = await requireAuthUser();
+    const { data, error } = await supabaseClient.from("tasks").select("*").eq("user_id", user.id);
+    if (error) throw error;
+    tasks = (data || []).map(row => ({ id: row.id, name: row.title, subject: row.subject || "", deadline: row.due_date || "", completed: !!row.is_done }));
 }
 
-function loadTasks() {
-    tasks = JSON.parse(localStorage.getItem(getTaskStorageKey())) || [];
-}
-
-function saveTasks() {
-    localStorage.setItem(getTaskStorageKey(), JSON.stringify(tasks));
-}
-
-document.getElementById("taskForm").addEventListener("submit", function(event) {
+document.getElementById("taskForm").addEventListener("submit", async function(event) {
     event.preventDefault();
-
     const name = document.getElementById("taskName").value.trim();
     const subject = document.getElementById("subject").value.trim();
     const deadline = document.getElementById("deadline").value;
-
     if (!name || !subject || !deadline) {
         alert("Please complete all task details.");
         return;
     }
-
-    tasks.push({
-        id: Date.now(),
-        name,
-        subject,
-        deadline,
-        completed: false
-    });
-
-    saveTasks();
-    displayTasks();
-    updateStats();
-    displayCalendar();
-    this.reset();
+    try {
+        const user = await requireAuthUser();
+        const { data, error } = await supabaseClient.from("tasks").insert({
+            user_id: user.id, title: name, subject, due_date: deadline, is_done: false
+        }).select().single();
+        if (error) throw error;
+        tasks.push({ id: data.id, name: data.title, subject: data.subject || "", deadline: data.due_date || "", completed: !!data.is_done });
+        displayTasks(); updateStats(); displayCalendar(); this.reset();
+    } catch (error) { showCloudError("Saving task", error); }
 });
 
 function displayTasks() {
     const taskList = document.getElementById("taskList");
+
     if (!taskList) return;
 
     taskList.innerHTML = "";
@@ -533,18 +639,25 @@ function displayTasks() {
         if (a.completed !== b.completed) {
             return a.completed ? 1 : -1;
         }
+
         return a.deadline.localeCompare(b.deadline);
     });
 
     sortedTasks.forEach(task => {
         const item = document.createElement("div");
-        item.className = "task-item" + (task.completed ? " completed" : "");
+
+        item.className = "task-item" +
+            (task.completed ? " completed" : "");
 
         const checkbox = document.createElement("input");
+
         checkbox.type = "checkbox";
         checkbox.className = "task-check";
         checkbox.checked = task.completed;
-        checkbox.addEventListener("change", () => toggleTask(task.id));
+
+        checkbox.addEventListener("change", function() {
+            toggleTask(task.id);
+        });
 
         const info = document.createElement("div");
         info.className = "task-info";
@@ -553,46 +666,56 @@ function displayTasks() {
         title.textContent = task.name;
 
         const description = document.createElement("p");
-        description.textContent = task.subject + " • Due " + task.deadline;
+        description.textContent =
+            task.subject + " • Due " + task.deadline;
 
         info.append(title, description);
 
         const deleteButton = document.createElement("button");
+
         deleteButton.className = "delete-btn";
         deleteButton.textContent = "Delete";
-        deleteButton.addEventListener("click", () => deleteTask(task.id));
+
+        deleteButton.addEventListener("click", function() {
+            deleteTask(task.id);
+        });
 
         item.append(checkbox, info, deleteButton);
+
         taskList.appendChild(item);
     });
 }
 
-function toggleTask(id) {
-    tasks = tasks.map(task =>
-        task.id === id
-            ? { ...task, completed: !task.completed }
-            : task
-    );
-
-    saveTasks();
-    displayTasks();
-    updateStats();
-    displayCalendar();
+async function toggleTask(id) {
+    const task = tasks.find(item => item.id === id);
+    if (!task) return;
+    const newValue = !task.completed;
+    try {
+        const user = await requireAuthUser();
+        const { error } = await supabaseClient.from("tasks").update({ is_done: newValue }).eq("id", id).eq("user_id", user.id);
+        if (error) throw error;
+        task.completed = newValue;
+        displayTasks(); updateStats(); displayCalendar();
+    } catch (error) { showCloudError("Updating task", error); }
 }
 
-function deleteTask(id) {
-    tasks = tasks.filter(task => task.id !== id);
-    saveTasks();
-    displayTasks();
-    updateStats();
-    displayCalendar();
+async function deleteTask(id) {
+    try {
+        const user = await requireAuthUser();
+        const { error } = await supabaseClient.from("tasks").delete().eq("id", id).eq("user_id", user.id);
+        if (error) throw error;
+        tasks = tasks.filter(task => task.id !== id);
+        displayTasks(); updateStats(); displayCalendar();
+    } catch (error) { showCloudError("Deleting task", error); }
 }
 
 function updateStats() {
     document.getElementById("totalTasks").textContent = tasks.length;
 
     const completed = tasks.filter(task => task.completed).length;
+
     document.getElementById("completedTasks").textContent = completed;
+
     document.getElementById("pendingTasks").textContent =
         tasks.length - completed;
 }
@@ -601,6 +724,7 @@ function updateStats() {
 
 function changeWeek(amount) {
     calendarDate.setDate(calendarDate.getDate() + amount * 7);
+
     displayCalendar();
 }
 
@@ -613,14 +737,19 @@ function displayCalendar() {
     calendar.innerHTML = "";
 
     const startDate = new Date(calendarDate);
+
     startDate.setHours(0, 0, 0, 0);
 
     const dayOfWeek = startDate.getDay();
-    const offset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+    const offset = dayOfWeek === 0
+        ? -6
+        : 1 - dayOfWeek;
 
     startDate.setDate(startDate.getDate() + offset);
 
     const endDate = new Date(startDate);
+
     endDate.setDate(endDate.getDate() + 6);
 
     const startLabel = startDate.toLocaleDateString("en-US", {
@@ -640,10 +769,12 @@ function displayCalendar() {
 
     for (let index = 0; index < 7; index++) {
         const currentDate = new Date(startDate);
-        currentDate.setDate(startDate.getDate() + index);
 
-        const dateString = formatDate(currentDate);
+        currentDate.setDate(startDate.getDate() + index);
+                const dateString = formatDate(currentDate);
+
         const dayBox = document.createElement("div");
+
         dayBox.className = "calendar-day";
 
         if (dateString === today) {
@@ -651,12 +782,14 @@ function displayCalendar() {
         }
 
         const heading = document.createElement("h4");
+
         heading.textContent = currentDate.toLocaleDateString(
             "en-US",
             { weekday: "short" }
         );
 
         const dateText = document.createElement("small");
+
         dateText.textContent = currentDate.toLocaleDateString(
             "en-US",
             { month: "short", day: "numeric" }
@@ -664,19 +797,26 @@ function displayCalendar() {
 
         dayBox.append(heading, dateText);
 
-        const dayTasks = tasks.filter(task => task.deadline === dateString);
+        const dayTasks = tasks.filter(task =>
+            task.deadline === dateString
+        );
 
         if (dayTasks.length === 0) {
             const empty = document.createElement("p");
+
             empty.className = "no-calendar-task";
             empty.textContent = "No tasks";
+
             dayBox.appendChild(empty);
         } else {
             dayTasks.forEach(task => {
                 const taskBox = document.createElement("div");
+
                 taskBox.className = "calendar-task";
+
                 taskBox.textContent =
                     task.name + (task.completed ? " ✓" : "");
+
                 dayBox.appendChild(taskBox);
             });
         }
@@ -687,55 +827,43 @@ function displayCalendar() {
 
 // ---------- EXAM AND QUIZ COUNTDOWN ----------
 
-function getExamStorageKey() {
-    return "studyExams_" + getCurrentUserEmail();
+async function loadExams() {
+    const user = await requireAuthUser();
+    const { data, error } = await supabaseClient.from("exams").select("*").eq("user_id", user.id);
+    if (error) throw error;
+    exams = (data || []).map(row => ({ id: row.id, name: row.name, subject: row.subject || "", type: row.exam_type || "Exam", date: row.exam_date || "", time: (row.exam_time || "00:00").slice(0, 5) }));
 }
 
-function loadExams() {
-    exams = JSON.parse(localStorage.getItem(getExamStorageKey())) || [];
-}
-
-function saveExams() {
-    localStorage.setItem(getExamStorageKey(), JSON.stringify(exams));
-}
-
-document.getElementById("examForm").addEventListener("submit", function(event) {
+document.getElementById("examForm").addEventListener("submit", async function(event) {
     event.preventDefault();
-
     const name = document.getElementById("examName").value.trim();
     const subject = document.getElementById("examSubject").value.trim();
     const type = document.getElementById("examType").value;
     const date = document.getElementById("examDate").value;
     const time = document.getElementById("examTime").value;
-
     if (!name || !subject || !date || !time) {
         alert("Please complete all exam details.");
         return;
     }
-
     const examDateTime = new Date(date + "T" + time);
-
     if (isNaN(examDateTime.getTime()) || examDateTime <= new Date()) {
         alert("Please select a future date and time.");
         return;
     }
-
-    exams.push({
-        id: Date.now(),
-        name,
-        subject,
-        type,
-        date,
-        time
-    });
-
-    saveExams();
-    displayExams();
-    this.reset();
+    try {
+        const user = await requireAuthUser();
+        const { data, error } = await supabaseClient.from("exams").insert({
+            user_id: user.id, name, subject, exam_type: type, exam_date: date, exam_time: time
+        }).select().single();
+        if (error) throw error;
+        exams.push({ id: data.id, name: data.name, subject: data.subject || "", type: data.exam_type || "Exam", date: data.exam_date, time: (data.exam_time || time).slice(0, 5) });
+        displayExams(); this.reset();
+    } catch (error) { showCloudError("Saving exam", error); }
 });
 
 function displayExams() {
     const examList = document.getElementById("examList");
+
     if (!examList) return;
 
     examList.innerHTML = "";
@@ -743,7 +871,9 @@ function displayExams() {
     const now = new Date();
 
     const upcomingExams = exams
-        .filter(exam => new Date(exam.date + "T" + exam.time) > now)
+        .filter(exam =>
+            new Date(exam.date + "T" + exam.time) > now
+        )
         .sort((a, b) =>
             new Date(a.date + "T" + a.time) -
             new Date(b.date + "T" + b.time)
@@ -757,18 +887,23 @@ function displayExams() {
 
     upcomingExams.forEach(exam => {
         const item = document.createElement("div");
+
         item.className = "exam-item";
 
         const details = document.createElement("div");
+
         details.className = "exam-details";
 
         const title = document.createElement("h4");
+
         title.textContent = exam.name;
 
         const subject = document.createElement("p");
+
         subject.textContent = exam.subject + " | " + exam.type;
 
         const date = document.createElement("p");
+
         const examDate = new Date(exam.date + "T" + exam.time);
 
         date.textContent = examDate.toLocaleString([], {
@@ -779,15 +914,21 @@ function displayExams() {
         details.append(title, subject, date);
 
         const countdown = document.createElement("div");
+
         countdown.className = "exam-countdown";
         countdown.id = "countdown-" + exam.id;
 
         const deleteButton = document.createElement("button");
+
         deleteButton.className = "delete-btn";
         deleteButton.textContent = "Delete";
-        deleteButton.addEventListener("click", () => deleteExam(exam.id));
+
+        deleteButton.addEventListener("click", function() {
+            deleteExam(exam.id);
+        });
 
         item.append(details, countdown, deleteButton);
+
         examList.appendChild(item);
     });
 
@@ -798,10 +939,16 @@ function updateExamCountdowns() {
     const now = new Date();
 
     exams.forEach(exam => {
-        const countdown = document.getElementById("countdown-" + exam.id);
+        const countdown = document.getElementById(
+            "countdown-" + exam.id
+        );
+
         if (!countdown) return;
 
-        const targetTime = new Date(exam.date + "T" + exam.time);
+        const targetTime = new Date(
+            exam.date + "T" + exam.time
+        );
+
         const difference = targetTime.getTime() - now.getTime();
 
         if (difference <= 0) {
@@ -811,9 +958,13 @@ function updateExamCountdowns() {
         }
 
         const totalSeconds = Math.floor(difference / 1000);
+
         const days = Math.floor(totalSeconds / 86400);
+
         const hours = Math.floor((totalSeconds % 86400) / 3600);
+
         const minutes = Math.floor((totalSeconds % 3600) / 60);
+
         const seconds = totalSeconds % 60;
 
         countdown.textContent =
@@ -826,25 +977,30 @@ function updateExamCountdowns() {
     });
 }
 
-function deleteExam(id) {
-    exams = exams.filter(exam => exam.id !== id);
-    saveExams();
-    displayExams();
+async function deleteExam(id) {
+    try {
+        const user = await requireAuthUser();
+        const { error } = await supabaseClient.from("exams").delete().eq("id", id).eq("user_id", user.id);
+        if (error) throw error;
+        exams = exams.filter(exam => exam.id !== id);
+        displayExams();
+    } catch (error) { showCloudError("Deleting exam", error); }
 }
 
+// Update countdown every second.
 setInterval(updateExamCountdowns, 1000);
+
+
 // ---------- MY NOTES ----------
-
-function getNotesStorageKey() {
-    return "studyNotes_" + getCurrentUserEmail();
-}
-
-function loadNotes() {
-    notes = JSON.parse(localStorage.getItem(getNotesStorageKey())) || [];
-}
-
-function saveNotes() {
-    localStorage.setItem(getNotesStorageKey(), JSON.stringify(notes));
+async function loadNotes() {
+    const user = await requireAuthUser();
+    const { data, error } = await supabaseClient.from("notes").select("*").eq("user_id", user.id);
+    if (error) throw error;
+    notes = await Promise.all((data || []).map(async row => ({
+        id: row.id, title: row.title, subject: row.subject || "", body: row.content || "",
+        imagePath: row.image_path || "", image: await getNoteImageUrl(row.image_path),
+        createdAt: row.created_at, updatedAt: row.updated_at
+    })));
 }
 
 document.getElementById("noteImage").addEventListener("change", function() {
@@ -880,56 +1036,85 @@ document.getElementById("noteImage").addEventListener("change", function() {
 
     reader.readAsDataURL(file);
 });
-
-document.getElementById("noteForm").addEventListener("submit", function(event) {
+document.getElementById("noteForm").addEventListener("submit", async function(event) {
     event.preventDefault();
 
     const title = document.getElementById("noteTitle").value.trim();
     const subject = document.getElementById("noteSubject").value.trim();
     const body = document.getElementById("noteBody").value.trim();
 
-    if (!title || !subject || !body) return;
-
-    if (editingNoteId !== null) {
-        notes = notes.map(note => note.id === editingNoteId
-            ? {
-                ...note,
-                title,
-                subject,
-                body,
-                image: selectedNoteImage || note.image || "",
-                updatedAt: new Date().toISOString()
-            }
-            : note
-        );
-    } else {
-        notes.unshift({
-            id: Date.now(),
-            title,
-            subject,
-            body,
-            image: selectedNoteImage,
-            createdAt: new Date().toISOString()
-        });
+    if (!title || !subject || !body) {
+        alert("Please complete all note details.");
+        return;
     }
 
-    saveNotes();
-    this.reset();
-    cancelNoteEdit();
-    displayNotes();
+    try {
+        const user = await requireAuthUser();
+
+        let imagePath = "";
+
+        if (editingNoteId !== null) {
+            const oldNote = notes.find(note => note.id === editingNoteId);
+            imagePath = oldNote ? oldNote.imagePath || "" : "";
+        }
+
+        if (selectedNoteImage instanceof File) {
+            imagePath = await uploadNoteImage(selectedNoteImage, user.id);
+        }
+
+        if (editingNoteId !== null) {
+            const { error } = await supabaseClient
+                .from("notes")
+                .update({
+                    title,
+                    subject,
+                    content: body,
+                    image_path: imagePath,
+                    updated_at: new Date().toISOString()
+                })
+                .eq("id", editingNoteId)
+                .eq("user_id", user.id);
+
+            if (error) throw error;
+        } else {
+            const { error } = await supabaseClient
+                .from("notes")
+                .insert({
+                    user_id: user.id,
+                    title,
+                    subject,
+                    content: body,
+                    image_path: imagePath
+                });
+
+            if (error) throw error;
+        }
+
+        await loadNotes();
+
+        this.reset();
+        cancelNoteEdit();
+        displayNotes();
+
+        alert("Note saved successfully!");
+    } catch (error) {
+        showCloudError("Saving note", error);
+    }
 });
 
-document.getElementById("noteSubjectFilter")
-    .addEventListener("change", displayNotes);
+document.getElementById("noteSubjectFilter").addEventListener("change", displayNotes);
 
 function displayNotes() {
     const list = document.getElementById("notesList");
     const filter = document.getElementById("noteSubjectFilter");
+
+    if (!list || !filter) return;
+
     const selected = filter.value;
 
-    const subjects = [...new Set(
-        notes.map(note => note.subject).filter(Boolean)
-    )].sort((a, b) => a.localeCompare(b));
+    const subjects = [
+        ...new Set(notes.map(note => note.subject).filter(Boolean))
+    ].sort((a, b) => a.localeCompare(b));
 
     filter.innerHTML = '<option value="all">All subjects</option>';
 
@@ -943,13 +1128,16 @@ function displayNotes() {
     filter.value = subjects.includes(selected) ? selected : "all";
 
     const suggestions = document.getElementById("noteSubjectSuggestions");
-    suggestions.innerHTML = "";
 
-    subjects.forEach(subject => {
-        const option = document.createElement("option");
-        option.value = subject;
-        suggestions.appendChild(option);
-    });
+    if (suggestions) {
+        suggestions.innerHTML = "";
+
+        subjects.forEach(subject => {
+            const option = document.createElement("option");
+            option.value = subject;
+            suggestions.appendChild(option);
+        });
+    }
 
     list.innerHTML = "";
 
@@ -957,7 +1145,7 @@ function displayNotes() {
         filter.value === "all" || note.subject === filter.value
     );
 
-    if (!visibleNotes.length) {
+    if (visibleNotes.length === 0) {
         list.innerHTML =
             '<p class="empty-message">No notes found for this subject. Create a note to get started.</p>';
         return;
@@ -1003,16 +1191,18 @@ function displayNotes() {
 
         actions.append(edit, remove);
         item.appendChild(actions);
+
         list.appendChild(item);
     });
 }
 
 function editNote(id) {
     const note = notes.find(item => item.id === id);
+
     if (!note) return;
 
     editingNoteId = id;
-    selectedNoteImage = note.image || "";
+    selectedNoteImage = "";
 
     document.getElementById("noteTitle").value = note.title;
     document.getElementById("noteSubject").value = note.subject;
@@ -1024,8 +1214,8 @@ function editNote(id) {
 
     const preview = document.getElementById("noteImagePreview");
 
-    if (selectedNoteImage) {
-        preview.src = selectedNoteImage;
+    if (note.image) {
+        preview.src = note.image;
         preview.classList.remove("hidden");
     } else {
         preview.classList.add("hidden");
@@ -1043,38 +1233,64 @@ function cancelNoteEdit() {
     selectedNoteImage = "";
 
     document.getElementById("noteForm").reset();
+
     document.getElementById("noteFormHeading").textContent = "Create a Note";
     document.getElementById("saveNoteButton").textContent = "Save Note";
+
     document.getElementById("cancelNoteEdit").classList.add("hidden");
-    document.getElementById("noteImagePreview").classList.add("hidden");
-    document.getElementById("noteImagePreview").removeAttribute("src");
+
+    const preview = document.getElementById("noteImagePreview");
+
+    preview.classList.add("hidden");
+    preview.removeAttribute("src");
 }
 
-function deleteNote(id) {
+async function deleteNote(id) {
     if (!confirm("Delete this note?")) return;
 
-    notes = notes.filter(note => note.id !== id);
-    saveNotes();
+    try {
+        const user = await requireAuthUser();
 
-    if (editingNoteId === id) cancelNoteEdit();
+        const { error } = await supabaseClient
+            .from("notes")
+            .delete()
+            .eq("id", id)
+            .eq("user_id", user.id);
 
-    displayNotes();
+        if (error) throw error;
+
+        notes = notes.filter(note => note.id !== id);
+
+        if (editingNoteId === id) {
+            cancelNoteEdit();
+        }
+
+        displayNotes();
+    } catch (error) {
+        showCloudError("Deleting note", error);
+    }
 }
-
 // ---------- FLASHCARDS ----------
 
-function getFlashcardStorageKey() {
-    return "studyFlashcards_" + getCurrentUserEmail();
-}
+async function loadFlashcards() {
+    const user = await requireAuthUser();
 
-function loadFlashcards() {
-    flashcards = JSON.parse(localStorage.getItem(getFlashcardStorageKey())) || [];
+    const { data, error } = await supabaseClient
+        .from("flashcards")
+        .select("*")
+        .eq("user_id", user.id);
+
+    if (error) throw error;
+
+    flashcards = (data || []).map(row => ({
+        id: row.id,
+        subject: row.subject || "",
+        front: row.question,
+        back: row.answer
+    }));
+
     currentFlashcardIndex = 0;
     flashcardShowingAnswer = false;
-}
-
-function saveFlashcards() {
-    localStorage.setItem(getFlashcardStorageKey(), JSON.stringify(flashcards));
 }
 
 function toggleFlashcardForm(forceState) {
@@ -1091,38 +1307,59 @@ function toggleFlashcardForm(forceState) {
     }
 }
 
-document.getElementById("flashcardForm").addEventListener("submit", function(event) {
+document.getElementById("flashcardForm").addEventListener("submit", async function(event) {
     event.preventDefault();
 
     const subject = document.getElementById("flashcardSubject").value.trim();
     const front = document.getElementById("flashcardFront").value.trim();
     const back = document.getElementById("flashcardBack").value.trim();
 
-    if (!subject || !front || !back) return;
+    if (!subject || !front || !back) {
+        alert("Please complete all flashcard details.");
+        return;
+    }
 
-    flashcards.push({
-        id: Date.now(),
-        subject,
-        front,
-        back
-    });
+    try {
+        const user = await requireAuthUser();
 
-    saveFlashcards();
-    this.reset();
-    toggleFlashcardForm(false);
+        const { data, error } = await supabaseClient
+            .from("flashcards")
+            .insert({
+                user_id: user.id,
+                subject,
+                question: front,
+                answer: back
+            })
+            .select()
+            .single();
 
-    currentFlashcardIndex = flashcards.length - 1;
-    flashcardShowingAnswer = false;
+        if (error) throw error;
 
-    displayFlashcards();
+        flashcards.push({
+            id: data.id,
+            subject: data.subject || "",
+            front: data.question,
+            back: data.answer
+        });
+
+        this.reset();
+
+        toggleFlashcardForm(false);
+
+        currentFlashcardIndex = flashcards.length - 1;
+        flashcardShowingAnswer = false;
+
+        displayFlashcards();
+    } catch (error) {
+        showCloudError("Saving flashcard", error);
+    }
 });
 
-document.getElementById("flashcardSubjectFilter")
-    .addEventListener("change", function() {
-        currentFlashcardIndex = 0;
-        flashcardShowingAnswer = false;
-        displayFlashcards();
-    });
+document.getElementById("flashcardSubjectFilter").addEventListener("change", function() {
+    currentFlashcardIndex = 0;
+    flashcardShowingAnswer = false;
+    displayFlashcards();
+});
 
 function getVisibleFlashcards() {
     const selected = document.getElementById("flashcardSubjectFilter").value;
@@ -1136,9 +1373,9 @@ function displayFlashcards() {
     const filter = document.getElementById("flashcardSubjectFilter");
     const selected = filter.value;
 
-    const subjects = [...new Set(
-        flashcards.map(card => card.subject).filter(Boolean)
-    )].sort((a, b) => a.localeCompare(b));
+    const subjects = [
+        ...new Set(flashcards.map(card => card.subject).filter(Boolean))
+    ].sort((a, b) => a.localeCompare(b));
 
     filter.innerHTML = '<option value="all">All subjects</option>';
 
@@ -1162,7 +1399,7 @@ function displayFlashcards() {
     area.innerHTML = "";
     manage.innerHTML = "";
 
-    if (!visible.length) {
+    if (visible.length === 0) {
         area.innerHTML =
             '<p class="empty-message">No flashcards for this subject yet. Click “Create Flashcard” to add one.</p>';
 
@@ -1225,6 +1462,7 @@ function displayFlashcards() {
         const remove = document.createElement("button");
         remove.className = "delete-btn";
         remove.textContent = "Delete";
+
         remove.addEventListener("click", () => deleteFlashcard(item.id));
 
         row.append(description, remove);
@@ -1234,26 +1472,42 @@ function displayFlashcards() {
 
 function changeFlashcard(amount) {
     const visible = getVisibleFlashcards();
+
     if (!visible.length) return;
 
     currentFlashcardIndex =
         (currentFlashcardIndex + amount + visible.length) % visible.length;
 
     flashcardShowingAnswer = false;
+
     displayFlashcards();
 }
 
-function deleteFlashcard(id) {
+async function deleteFlashcard(id) {
     if (!confirm("Delete this flashcard?")) return;
 
-    flashcards = flashcards.filter(card => card.id !== id);
-    saveFlashcards();
+    try {
+        const user = await requireAuthUser();
 
-    currentFlashcardIndex = 0;
-    flashcardShowingAnswer = false;
+        const { error } = await supabaseClient
+            .from("flashcards")
+            .delete()
+            .eq("id", id)
+            .eq("user_id", user.id);
 
-    displayFlashcards();
+        if (error) throw error;
+
+        flashcards = flashcards.filter(card => card.id !== id);
+
+        currentFlashcardIndex = 0;
+        flashcardShowingAnswer = false;
+
+        displayFlashcards();
+    } catch (error) {
+        showCloudError("Deleting flashcard", error);
+    }
 }
+
 
 // ---------- STUDY TIMER ----------
 
@@ -1289,9 +1543,12 @@ function stopTimer() {
 
 function resetTimer() {
     stopTimer();
+
     timeLeft = 25 * 60;
+
     updateTimerDisplay();
 }
+
 
 // ---------- INITIALIZE WEBSITE ----------
 
@@ -1308,13 +1565,13 @@ async function initializeWebsite() {
 
         if (data.session && data.session.user) {
             syncLocalProfileFromAuth(data.session.user);
-            openDashboard();
+            await openDashboard();
         } else {
             localStorage.removeItem("currentUser");
             showLogin();
         }
-    } catch (err) {
-        console.error("Website initialization error:", err);
+    } catch (error) {
+        console.error("Website initialization error:", error);
         localStorage.removeItem("currentUser");
         showLogin();
     }
