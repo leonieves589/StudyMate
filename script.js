@@ -6,6 +6,129 @@ const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
     SUPABASE_PUBLISHABLE_KEY
 );
+async function registerUser(name, email, password) {
+
+    const { data, error } = await supabaseClient.auth.signUp({
+        email: email,
+        password: password,
+        options: {
+            data: {
+                display_name: name
+            }
+        }
+    });
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
+
+    alert("Registration successful!");
+}
+async function loginUser(email, password) {
+
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email: email,
+        password: password
+    });
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
+
+    window.location.reload();
+}
+async function logoutUser() {
+
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
+
+    window.location.reload();
+}
+async function getCurrentUser() {
+
+    const { data, error } = await supabaseClient.auth.getUser();
+
+    if (error) {
+        console.error(error.message);
+        return null;
+    }
+
+    return data.user;
+}
+async function saveNote(title, subject, content) {
+
+    const user = await getCurrentUser();
+
+    if (!user) {
+        alert("Please log in first.");
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("notes")
+        .insert({
+            user_id: user.id,
+            title: title,
+            subject: subject,
+            content: content
+        });
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
+
+    alert("Note saved successfully!");
+}
+async function saveFlashcard(subject, question, answer) {
+
+    const user = await getCurrentUser();
+
+    if (!user) return;
+
+    const { error } = await supabaseClient
+        .from("flashcards")
+        .insert({
+            user_id: user.id,
+            subject: subject,
+            question: question,
+            answer: answer
+        });
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
+
+    alert("Flashcard saved!");
+}
+async function saveTask(title, dueDate) {
+
+    const user = await getCurrentUser();
+
+    if (!user) return;
+
+    const { error } = await supabaseClient
+        .from("tasks")
+        .insert({
+            user_id: user.id,
+            title: title,
+            due_date: dueDate
+        });
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
+
+    alert("Task saved!");
+}
 // STUDYMATE - MAIN JAVASCRIPT
 
 let tasks = [];
