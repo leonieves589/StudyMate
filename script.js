@@ -333,6 +333,12 @@ function showFlashcards() {
     displayFlashcards();
 }
 
+function showFeedback() {
+    hideAllContentSections();
+    document.getElementById("feedbackContent").classList.remove("hidden");
+    document.getElementById("feedbackNav").classList.add("active");
+}
+
 async function openDashboard() {
     const email = getCurrentUserEmail();
     const user = getCurrentUser();
