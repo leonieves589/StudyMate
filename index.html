@@ -53,6 +53,10 @@
                 <button class="nav-link active" id="dashboardNav" onclick="showDashboard()">▦ <span>Dashboard</span></button>
                 <button class="nav-link" id="notesNav" onclick="showNotes()">▤ <span>My Notes</span></button>
                 <button class="nav-link" id="flashcardsNav" onclick="showFlashcards()">▣ <span>Flashcards</span></button>
+                <button class="nav-link" id="feedbackNav" onclick="showFeedback()">
+    <i class="far fa-comment-dots"></i>
+    <span>Feedback</span>
+</button>
                 <button class="nav-link" id="profileNav" onclick="showProfile()">♙ <span>My Profile</span></button>
             </nav>
             <button class="nav-link logout-link" onclick="logout()">↪ <span>Log Out</span></button>
@@ -279,6 +283,60 @@
                     <div id="flashcardManageList" class="flashcard-manage-list"></div>
                 </section>
             </section>
+            
+<!-- FEEDBACK -->
+<section id="feedbackContent" class="hidden">
+
+    <div class="page-intro">
+        <div>
+            <h2>Feedback</h2>
+            <p class="muted">Share your thoughts and help us improve StudyMate.</p>
+        </div>
+    </div>
+
+    <section class="card">
+        <h2>Send Feedback</h2>
+        <p class="muted">We value your suggestions and comments.</p>
+
+        <form id="feedbackForm" class="feature-form">
+
+            <label for="feedbackRating">Experience Rating</label>
+            <select id="feedbackRating" required>
+                <option value="">Select your rating</option>
+                <option value="5">5 - Excellent</option>
+                <option value="4">4 - Very Good</option>
+                <option value="3">3 - Good</option>
+                <option value="2">2 - Fair</option>
+                <option value="1">1 - Poor</option>
+            </select>
+
+            <label for="feedbackCategory">Feedback Category</label>
+            <select id="feedbackCategory" required>
+                <option value="">Select category</option>
+                <option value="Suggestion">Suggestion</option>
+                <option value="Bug Report">Bug Report</option>
+                <option value="General Feedback">General Feedback</option>
+            </select>
+
+            <label for="feedbackMessage">Your Message</label>
+            <textarea
+                id="feedbackMessage"
+                rows="5"
+                placeholder="Write your feedback here..."
+                required
+            ></textarea>
+
+            <div class="form-actions">
+                <button type="submit" class="primary-btn">
+                    Submit Feedback
+                </button>
+            </div>
+
+        </form>
+    </section>
+
+</section>
+
 
             <!-- CUSTOM PROFILE -->
             <section id="profileContent" class="hidden">
