@@ -655,6 +655,25 @@ textarea {
     border-radius: 9px;
     border: 1px solid var(--border);
 }
+/* FEEDBACK */
+#feedbackContent .card {
+    max-width: 700px;
+}
+
+#feedbackContent .feature-form {
+    gap: 12px;
+}
+
+#feedbackContent textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+
+#feedbackContent select,
+#feedbackContent textarea {
+    width: 100%;
+}
+
 .notes-library { min-width: 0; }
 .notes-list { display: grid; gap: 12px; margin-top: 18px; }
 .note-item {
