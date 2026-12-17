@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyMate - Smart Study Planner</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- LOGIN PAGE -->
+    <main id="loginPage" class="auth-page">
+        <section class="auth-card">
+            <div class="brand-mark">S</div>
+            <h1>Welcome to StudyMate</h1>
+            <p class="muted">Your simple study planner.</p>
+            <form id="loginForm">
+                <label for="loginEmail">Email</label>
+                <input type="email" id="loginEmail" placeholder="Enter your email" required>
+                <label for="loginPassword">Password</label>
+                <input type="password" id="loginPassword" placeholder="Enter your password" required>
+                <button type="submit" class="primary-btn full-btn">Log In</button>
+            </form>
+            <p class="auth-switch">Don't have an account? <button class="text-btn" type="button" onclick="showRegister()">Create an account</button></p>
+        </section>
+    </main>
+
+    <!-- REGISTRATION PAGE -->
+    <main id="registerPage" class="auth-page hidden">
+        <section class="auth-card">
+            <div class="brand-mark">S</div>
+            <h1>Create your account</h1>
+            <p class="muted">Start organizing your study routine.</p>
+            <form id="registerForm">
+                <label for="regName">Full name</label>
+                <input type="text" id="regName" placeholder="Enter your name" required>
+                <label for="regEmail">Email</label>
+                <input type="email" id="regEmail" placeholder="Enter your email" required>
+                <label for="regPassword">Password</label>
+                <input type="password" id="regPassword" placeholder="Create a password" required minlength="4">
+                <label for="confirmPassword">Confirm password</label>
+                <input type="password" id="confirmPassword" placeholder="Confirm your password" required minlength="4">
+                <button type="submit" class="primary-btn full-btn">Register</button>
+            </form>
+            <p class="auth-switch">Already have an account? <button class="text-btn" type="button" onclick="showLogin()">Log in</button></p>
+        </section>
+    </main>
+
+    <!-- MAIN DASHBOARD -->
+    <main id="dashboardPage" class="app hidden">
+        <aside class="sidebar">
+            <div class="sidebar-brand"><span class="brand-mark small">S</span><span>StudyMate</span></div>
+            <nav>
+                <button class="nav-link active" id="dashboardNav" onclick="showDashboard()">▦ <span>Dashboard</span></button>
+                <button class="nav-link" id="notesNav" onclick="showNotes()">▤ <span>My Notes</span></button>
+                <button class="nav-link" id="flashcardsNav" onclick="showFlashcards()">▣ <span>Flashcards</span></button>
+                <button class="nav-link" id="profileNav" onclick="showProfile()">♙ <span>My Profile</span></button>
+            </nav>
+            <button class="nav-link logout-link" onclick="logout()">↪ <span>Log Out</span></button>
+        </aside>
+
+        <section class="main-area">
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">YOUR PERSONAL STUDY SPACE</p>
+                    <h1 id="welcomeMessage">Welcome!</h1>
+                </div>
+                <button class="profile-shortcut" onclick="showProfile()" title="Open profile">
+                    <span id="topProfileInitial">S</span>
+                </button>
+            </header>
+
+            <!-- DASHBOARD CONTENT -->
+            <div id="dashboardContent">
+                <section class="stats-grid">
+                    <article class="stat-card">
+                        <p>Total Tasks</p>
+                        <h2 id="totalTasks">0</h2>
+                        <span>All your study tasks</span>
+                    </article>
+                    <article class="stat-card">
+                        <p>Completed</p>
+                        <h2 id="completedTasks">0</h2>
+                        <span>Tasks finished</span>
+                    </article>
+                    <article class="stat-card">
+                        <p>Pending</p>
+                        <h2 id="pendingTasks">0</h2>
+                        <span>Tasks to work on</span>
+                    </article>
+                </section>
+
+                <!-- WEEKLY CALENDAR -->
+                <section class="card calendar-section">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Weekly Calendar</h2>
+                            <p class="muted">Your tasks and upcoming deadlines</p>
+                        </div>
+                        <div class="calendar-buttons">
+                            <button class="secondary-btn" onclick="changeWeek(-1)">Previous</button>
+                            <button class="secondary-btn" onclick="changeWeek(1)">Next</button>
+                        </div>
+                    </div>
+                    <h3 id="weekLabel" class="week-label"></h3>
+                    <div id="weeklyCalendar" class="weekly-calendar"></div>
+                </section>
+
+                <!-- EXAM / QUIZ COUNTDOWN -->
+                <section class="card countdown-section">
+                    <div>
+                        <h2>Exam / Quiz Countdown</h2>
+                        <p class="muted">Add the date and exact time to see a live countdown.</p>
+                    </div>
+                    <form id="examForm" class="countdown-form">
+                        <input type="text" id="examName" placeholder="Exam or quiz name" required>
+                        <input type="text" id="examSubject" placeholder="Subject" required>
+                        <select id="examType">
+                            <option value="Exam">Exam</option>
+                            <option value="Quiz">Quiz</option>
+                        </select>
+                        <input type="date" id="examDate" required>
+                        <input type="time" id="examTime" required>
+                        <button type="submit" class="primary-btn">Add Exam / Quiz</button>
+                    </form>
+                    <h3 class="subheading">Upcoming Exams and Quizzes</h3>
+                    <div id="examList" class="exam-list"></div>
+                </section>
+
+                <div class="dashboard-grid">
+                    <!-- TASK MANAGER -->
+                    <section class="card">
+                        <div class="section-heading">
+                            <div>
+                                <h2>Add New Task</h2>
+                                <p class="muted">Keep track of your schoolwork.</p>
+                            </div>
+                        </div>
+                        <form id="taskForm" class="task-form">
+                            <label for="taskName">Task name</label>
+                            <input type="text" id="taskName" placeholder="e.g. Finish math assignment" required>
+                            <label for="subject">Subject</label>
+                            <input type="text" id="subject" placeholder="e.g. Mathematics" required>
+                            <label for="deadline">Deadline</label>
+                            <input type="date" id="deadline" required>
+                            <button type="submit" class="primary-btn full-btn">Add Task</button>
+                        </form>
+                    </section>
+
+                    <section class="card task-list-card">
+                        <div class="section-heading">
+                            <div>
+                                <h2>My Study Tasks</h2>
+                                <p class="muted">Your current to-do list.</p>
+                            </div>
+                        </div>
+                        <div id="taskList" class="task-list"></div>
+                    </section>
+
+                    <!-- STUDY TIMER -->
+                    <section class="card timer-card">
+                        <h2>Study Timer</h2>
+                        <p class="muted">Focus for 25 minutes, then take a short break.</p>
+                        <div id="timerDisplay" class="timer-display">25:00</div>
+                        <div class="timer-buttons">
+                            <button class="primary-btn" onclick="startTimer()">Start</button>
+                            <button class="secondary-btn" onclick="resetTimer()">Reset</button>
+                        </div>
+                    </section>
+
+                    <!-- STUDY TIPS -->
+                    <section class="card tips-card">
+                        <h2>Study Tips</h2>
+                        <div class="tip">
+                            <span class="tip-number">01</span>
+                            <p>Break large tasks into smaller and easier steps.</p>
+                        </div>
+                        <div class="tip">
+                            <span class="tip-number">02</span>
+                            <p>Take short breaks to help maintain your focus.</p>
+                        </div>
+                        <div class="tip">
+                            <span class="tip-number">03</span>
+                            <p>Review your notes regularly instead of cramming.</p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+
+            <!-- MY NOTES -->
+            <section id="notesContent" class="hidden">
+                <div class="page-intro">
+                    <div>
+                        <h2>My Notes</h2>
+                        <p class="muted">Create reviewers, attach pictures, and organize everything by subject.</p>
+                    </div>
+                </div>
+
+                <div class="notes-layout">
+                    <section class="card">
+                        <h2 id="noteFormHeading">Create a Note</h2>
+                        <form id="noteForm" class="feature-form">
+                            <label for="noteTitle">Note title</label>
+                            <input type="text" id="noteTitle" placeholder="e.g. Introduction to Biochemistry" required>
+                            <label for="noteSubject">Subject</label>
+                            <input type="text" id="noteSubject" list="noteSubjectSuggestions" placeholder="e.g. Biochemistry" required>
+                            <datalist id="noteSubjectSuggestions"></datalist>
+                            <label for="noteBody">Reviewer / notes</label>
+                            <textarea id="noteBody" rows="9" placeholder="Write your notes here..." required></textarea>
+                            <label for="noteImage">Add a picture (optional)</label>
+                            <input type="file" id="noteImage" accept="image/*">
+                            <img id="noteImagePreview" class="note-image-preview hidden" alt="Selected note attachment">
+                            <div class="form-actions">
+                                <button type="submit" class="primary-btn" id="saveNoteButton">Save Note</button>
+                                <button type="button" class="secondary-btn hidden" id="cancelNoteEdit" onclick="cancelNoteEdit()">Cancel</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="card notes-library">
+                        <div class="section-heading">
+                            <div>
+                                <h2>Saved Notes</h2>
+                                <p class="muted">Filter your reviewers by subject.</p>
+                            </div>
+                            <select id="noteSubjectFilter" aria-label="Filter notes by subject">
+                                <option value="all">All subjects</option>
+                            </select>
+                        </div>
+                        <div id="notesList" class="notes-list"></div>
+                    </section>
+                </div>
+            </section>
+
+            <!-- FLASHCARDS -->
+            <section id="flashcardsContent" class="hidden">
+                <div class="page-intro">
+                    <div>
+                        <h2>Flashcards</h2>
+                        <p class="muted">Make your own question-and-answer cards and practice recalling information.</p>
+                    </div>
+                    <button type="button" class="primary-btn" onclick="toggleFlashcardForm()">＋ Create Flashcard</button>
+                </div>
+
+                <section id="flashcardFormCard" class="card hidden">
+                    <h2>Create Flashcard</h2>
+                    <form id="flashcardForm" class="feature-form">
+                        <label for="flashcardSubject">Subject</label>
+                        <input type="text" id="flashcardSubject" placeholder="e.g. Anatomy" required>
+                        <label for="flashcardFront">Question / Front</label>
+                        <textarea id="flashcardFront" rows="3" placeholder="Enter the question or term..." required></textarea>
+                        <label for="flashcardBack">Answer / Back</label>
+                        <textarea id="flashcardBack" rows="3" placeholder="Enter the answer..." required></textarea>
+                        <div class="form-actions">
+                            <button type="submit" class="primary-btn">Save Flashcard</button>
+                            <button type="button" class="secondary-btn" onclick="toggleFlashcardForm(false)">Cancel</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="card flashcard-study-card">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Study Your Cards</h2>
+                            <p class="muted">Choose a subject, then click the card to reveal its answer.</p>
+                        </div>
+                        <select id="flashcardSubjectFilter" aria-label="Filter flashcards by subject">
+                            <option value="all">All subjects</option>
+                        </select>
+                    </div>
+                    <div id="flashcardArea" class="flashcard-area">
+                        <p class="empty-message">No flashcards yet. Create your first card to begin studying.</p>
+                    </div>
+                    <div class="flashcard-controls">
+                        <button type="button" class="secondary-btn" id="previousFlashcard" onclick="changeFlashcard(-1)" disabled>Previous</button>
+                        <span id="flashcardCounter" class="muted">0 / 0</span>
+                        <button type="button" class="secondary-btn" id="nextFlashcard" onclick="changeFlashcard(1)" disabled>Next</button>
+                    </div>
+                    <div id="flashcardManageList" class="flashcard-manage-list"></div>
+                </section>
+            </section>
+
+            <!-- CUSTOM PROFILE -->
+            <section id="profileContent" class="hidden">
+                <div class="card profile-card">
+                    <h2>My Profile</h2>
+                    <p class="muted">Customize the information shown on your account.</p>
+                    <div class="profile-preview">
+                        <div id="profileInitial" class="profile-avatar">S</div>
+                        <img id="profileImagePreview" class="profile-photo hidden" alt="Profile picture">
+                    </div>
+                    <form id="profileForm" class="profile-form">
+                        <label for="profileImage">Profile picture</label>
+                        <input type="file" id="profileImage" accept="image/*">
+                        <label for="profileName">Display name</label>
+                        <input type="text" id="profileName" required>
+                        <label for="profileEmail">Email</label>
+                        <input type="email" id="profileEmail" disabled>
+                        <label for="profileBio">About me</label>
+                        <textarea id="profileBio" rows="4" placeholder="Write a short introduction about yourself..."></textarea>
+                        <button type="submit" class="primary-btn">Save Profile</button>
+                    </form>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
