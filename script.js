@@ -1514,7 +1514,39 @@ async function deleteFlashcard(id) {
     }
 }
 
+document.getElementById("feedbackForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
 
+    const ratingValue = document.getElementById("feedbackRating").value.trim();
+    const comment = document.getElementById("feedbackComment").value.trim();
+    const rating = Number(ratingValue);
+
+    if (!ratingValue || Number.isNaN(rating) || !comment) {
+        alert("Please select a rating and enter your feedback.");
+        return;
+    }
+
+    try {
+        const user = await requireAuthUser();
+
+        const { data, error } = await supabaseClient
+            .from("feedback")
+            .insert({
+                user_id: user.id,
+                rating,
+                comment
+            })
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        this.reset();
+        alert("Thank you for your feedback!");
+    } catch (error) {
+        showCloudError("Submitting feedback", error);
+    }
+});
 // ---------- STUDY TIMER ----------
 
 function updateTimerDisplay() {
