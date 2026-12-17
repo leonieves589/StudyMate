@@ -285,6 +285,60 @@
     <span>Feedback</span>
 </button>
 
+        
+<section id="feedback" class="content-section" style="display: none;">
+
+    <div class="section-header">
+        <div>
+            <h2>Feedback</h2>
+            <p>Share your thoughts and help us improve StudyMate.</p>
+        </div>
+    </div>
+
+    <div class="form-container">
+        <form id="feedbackForm">
+
+            <div class="form-group">
+                <label for="feedbackRating">Experience Rating</label>
+                <select id="feedbackRating" required>
+                    <option value="">Select rating</option>
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Very Good</option>
+                    <option value="3">3 - Good</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="1">1 - Poor</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="feedbackCategory">Category</label>
+                <select id="feedbackCategory" required>
+                    <option value="">Select category</option>
+                    <option value="Suggestion">Suggestion</option>
+                    <option value="Bug Report">Bug Report</option>
+                    <option value="General Feedback">General Feedback</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="feedbackMessage">Your Feedback</label>
+                <textarea
+                    id="feedbackMessage"
+                    placeholder="Write your comments or suggestions here..."
+                    required
+                ></textarea>
+            </div>
+
+            <button type="submit" class="primary-btn">
+                Submit Feedback
+            </button>
+
+        </form>
+    </div>
+
+</section>
+
+
             <!-- CUSTOM PROFILE -->
             <section id="profileContent" class="hidden">
                 <div class="card profile-card">
