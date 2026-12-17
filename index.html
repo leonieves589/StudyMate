@@ -52,7 +52,7 @@
             <nav>
                 <button class="nav-link active" id="dashboardNav" onclick="showDashboard()">▦ <span>Dashboard</span></button>
                 <button class="nav-link" id="notesNav" onclick="showNotes()">▤ <span>My Notes</span></button>
-                <button class="nav-link" id="sNav" onclick="showFlashcards()">▣ <span>Flashcards</span></button>
+                <button class="nav-link" id="flashcardsNav" onclick="showFlashcards()">▣ <span>Flashcards</span></button>
                 <button class="nav-link" id="profileNav" onclick="showProfile()">♙ <span>My Profile</span></button>
             </nav>
             <button class="nav-link logout-link" onclick="logout()">↪ <span>Log Out</span></button>
@@ -239,47 +239,105 @@
                         <h2>Flashcards</h2>
                         <p class="muted">Make your own question-and-answer cards and practice recalling information.</p>
                     </div>
-                    <button type="button" class="primary-btn" onclick="toggleFlashcardForm()">＋ Create </button>
+                    <button type="button" class="primary-btn" onclick="toggleFlashcardForm()">＋ Create Flashcard</button>
                 </div>
 
-                <section id="FormCard" class="card hidden">
-                    <h2>Create </h2>
-                    <form id="Form" class="feature-form">
-                        <label for="Subject">Subject</label>
-                        <input type="text" id="Subject" placeholder="e.g. Anatomy" required>
-                        <label for="Front">Question / Front</label>
-                        <textarea id="Front" rows="3" placeholder="Enter the question or term..." required></textarea>
-                        <label for="Back">Answer / Back</label>
-                        <textarea id="Back" rows="3" placeholder="Enter the answer..." required></textarea>
+                <section id="flashcardFormCard" class="card hidden">
+                    <h2>Create Flashcard</h2>
+                    <form id="flashcardForm" class="feature-form">
+                        <label for="flashcardSubject">Subject</label>
+                        <input type="text" id="flashcardSubject" placeholder="e.g. Anatomy" required>
+                        <label for="flashcardFront">Question / Front</label>
+                        <textarea id="flashcardFront" rows="3" placeholder="Enter the question or term..." required></textarea>
+                        <label for="flashcardBack">Answer / Back</label>
+                        <textarea id="flashcardBack" rows="3" placeholder="Enter the answer..." required></textarea>
                         <div class="form-actions">
-                            <button type="submit" class="primary-btn">Save </button>
-                            <button type="button" class="secondary-btn" onclick="toggleForm(false)">Cancel</button>
+                            <button type="submit" class="primary-btn">Save Flashcard</button>
+                            <button type="button" class="secondary-btn" onclick="toggleFlashcardForm(false)">Cancel</button>
                         </div>
                     </form>
                 </section>
 
-                <section class="card -study-card">
+                <section class="card flashcard-study-card">
                     <div class="section-heading">
                         <div>
                             <h2>Study Your Cards</h2>
                             <p class="muted">Choose a subject, then click the card to reveal its answer.</p>
                         </div>
-                        <select id="SubjectFilter" aria-label="Filter s by subject">
+                        <select id="flashcardSubjectFilter" aria-label="Filter flashcards by subject">
                             <option value="all">All subjects</option>
                         </select>
                     </div>
-                    <div id="Area" class="-area">
-                        <p class="empty-message">No s yet. Create your first card to begin studying.</p>
+                    <div id="flashcardArea" class="flashcard-area">
+                        <p class="empty-message">No flashcards yet. Create your first card to begin studying.</p>
                     </div>
-                    <div class="-controls">
-                        <button type="button" class="secondary-btn" id="previous" onclick="change(-1)" disabled>Previous</button>
-                        <span id="Counter" class="muted">0 / 0</span>
-                        <button type="button" class="secondary-btn" id="next" onclick="change(1)" disabled>Next</button>
+                    <div class="flashcard-controls">
+                        <button type="button" class="secondary-btn" id="previousFlashcard" onclick="changeFlashcard(-1)" disabled>Previous</button>
+                        <span id="flashcardCounter" class="muted">0 / 0</span>
+                        <button type="button" class="secondary-btn" id="nextFlashcard" onclick="changeFlashcard(1)" disabled>Next</button>
                     </div>
-                    <div id="ManageList" class="-manage-list"></div>
+                    <div id="flashcardManageList" class="flashcard-manage-list"></div>
                 </section>
             </section>
-              
+                <button class="nav-item" onclick="showSection('feedback')">
+    <i class="far fa-comment-dots"></i>
+    <span>Feedback</span>
+</button>
+
+       
+<section id="feedback" class="content-section" style="display: none;">
+
+    <div class="section-header">
+        <div>
+            <h2>Feedback</h2>
+            <p>Share your thoughts and help us improve StudyMate.</p>
+        </div>
+    </div>
+
+    <div class="form-container">
+        <form id="feedbackForm">
+
+            <div class="form-group">
+                <label for="feedbackRating">Experience Rating</label>
+                <select id="feedbackRating" required>
+                    <option value="">Select rating</option>
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Very Good</option>
+                    <option value="3">3 - Good</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="1">1 - Poor</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="feedbackCategory">Category</label>
+                <select id="feedbackCategory" required>
+                    <option value="">Select category</option>
+                    <option value="Suggestion">Suggestion</option>
+                    <option value="Bug Report">Bug Report</option>
+                    <option value="General Feedback">General Feedback</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="feedbackMessage">Your Feedback</label>
+                <textarea
+                    id="feedbackMessage"
+                    placeholder="Write your comments or suggestions here..."
+                    required
+                ></textarea>
+            </div>
+
+            <button type="submit" class="primary-btn">
+                Submit Feedback
+            </button>
+
+        </form>
+    </div>
+
+</section>
+        
+
             <!-- CUSTOM PROFILE -->
             <section id="profileContent" class="hidden">
                 <div class="card profile-card">
